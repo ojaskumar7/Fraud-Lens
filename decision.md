@@ -95,3 +95,19 @@
 **Trade-offs** — The neighborhood can omit older activity and more distant accounts. Within a PaySim hour, CSV order provides a deterministic sequence with hour-level time resolution. Shared neighbors and clusters can occur in ordinary activity.
 
 **Consequences** — Report which account histories hit the limit and include transaction records for graph findings. Keep simulator fraud labels out of the evidence payload. Treat each cluster as an observed pattern for analyst review.
+
+## ADR-007 — Let the reporting provider select grounded findings
+
+**Date** — 2026-12-05
+
+**Context** — Investigation reports need useful prioritization, citations, uncertainty, and analyst recommendations. The offline workflow must be testable before a live LLM provider is configured.
+
+**Decision** — Run the three LangGraph nodes in a fixed sequence with one provider call and a deterministic stub by default. Build candidate facts from retrieved evidence. The provider selects up to five supporting finding IDs. Python validates those selections and assembles the report with the selected transaction, cited source records, uncertainty, and evidence-linked actions.
+
+**Alternatives considered** — Accept provider-written prose after checking its citation IDs, or require a live provider for all report generation.
+
+**Reasoning** — A citation can refer to a real transaction while the accompanying prose misstates it. Restricting output to known finding IDs keeps factual text auditable and lets offline tests exercise the same validation path as a future provider. The report records whether it came from the stub.
+
+**Trade-offs** — The provider can prioritize available facts and cannot add new factual observations. New finding types require deterministic evidence handling.
+
+**Consequences** — Unknown, repeated, and malformed finding selections fail explicitly. The workflow disables external tracing for transaction data. An approved live adapter will use the same selection contract and requires a separately configured credential.

@@ -12,17 +12,17 @@
 | FastAPI backend | Not Started | Expose suspicious transactions and the investigation workflow. |
 | SQLite integration | Completed | Verified transaction and account queries, score retrieval, and atomic score replacement. |
 | Transaction graph | Completed | Verified two-hop neighborhoods, shared neighbors, review clusters, and transaction references. |
-| Investigation Agent | Not Started | Retrieve transaction, history, and risk evidence. |
-| Graph Analysis Agent | Not Started | Return structured findings about connected accounts and clusters. |
-| Reporting Agent | Not Started | Generate and validate an evidence-backed report through an LLM. |
-| LangGraph orchestration | Not Started | Run the three agents in order with bounded execution. |
-| Investigation report | Not Started | Include evidence references, uncertainty, and recommended actions. |
+| Investigation Agent | Completed | Verified transaction, history, and risk retrieval through the workflow. |
+| Graph Analysis Agent | Completed | Verified connected-account and cluster findings flow into reporting. |
+| Reporting Agent | In Progress | Offline stub and validation verified. Live provider integration and verification are deferred. |
+| LangGraph orchestration | Completed | Verified the fixed three-node sequence and failure propagation. |
+| Investigation report | Completed | Offline reports include cited source records, uncertainty, and evidence-linked analyst actions. |
 | Streamlit dashboard | Not Started | Select a transaction, run its investigation, and view the report. |
-| Automated tests | In Progress | All 48 tests pass, including evidence retrieval and graph analysis. |
+| Automated tests | In Progress | All 64 tests pass, including offline workflow and report validation. |
 
 ## Current Development Phase
 
-Task 4 is complete. Task 5 is the next implementation milestone.
+Task 5's offline workflow is complete. Task 6 can expose the workflow through FastAPI using the stub.
 
 ## Completed Features
 
@@ -30,6 +30,7 @@ Task 4 is complete. Task 5 is the next implementation milestone.
 - Preprocessing and outbound fraud rules. A read-only run verified 6,362,620 feature vectors and matched independent SQL counts of 130,507 large outbound and 16 zero-value outbound transactions.
 - XGBoost training and scoring. The model, evaluation, and scores are stored in `data/paysim.sqlite3`. Reloaded predictions and metrics computed independently from the saved scores matched the run output.
 - Investigation evidence and transaction graph. `collect_investigation_evidence` retrieves the selected transaction, bounded account histories, and current score and rule evidence. `analyze_transaction_graph` extends that evidence to two hops. Live PaySim checks matched relationship records to SQLite and verified truncation for an account with 113 incoming transactions.
+- Offline investigation workflow. Verified source citations in stub reports for two scored PaySim transactions and exercised invalid provider output and failed tool calls in automated tests.
 
 Run from the repository root with Python 3.12 or newer. Import only if a fresh database is needed. Training replaces the previous score snapshot in the specified database.
 
@@ -37,6 +38,12 @@ Run from the repository root with Python 3.12 or newer. Import only if a fresh d
 python3 -m fraudlens.data.paysim data/paysim.csv data/paysim.sqlite3
 uv run python -m fraudlens.detection.training data/paysim.sqlite3
 uv run pytest -q
+```
+
+Generate a stub report from the scored PaySim snapshot without an API key.
+
+```sh
+uv run python -m fraudlens.agents.workflow data/paysim.sqlite3 6362618
 ```
 
 The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
@@ -49,11 +56,12 @@ The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 
 ## In Progress
 
-- Automated tests. Data, detection, evidence retrieval, and graph analysis are covered.
+- Reporting Agent. The live Gemini or OpenAI adapter remains deferred while development uses the stub.
+- Automated tests. Data, detection, graph analysis, and the offline investigation workflow are covered.
 
 ## Blockers
 
-- Provider choice and a locally configured API credential are needed for live report verification. Automated workflow tests can use a stub.
+- Live report verification requires choosing Gemini or OpenAI and configuring a credential locally. The stub does not require a key.
 
 ## Known Limitations
 
