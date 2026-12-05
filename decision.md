@@ -79,3 +79,19 @@
 **Trade-offs** — The model output is class-weighted and uncalibrated. The fixed floor can raise recall at the cost of precision. SQLite holds a write lock for the training run, and retraining replaces the previous successful snapshot.
 
 **Consequences** — Measure precision and recall at model score 0.5 and review score 50, and report average precision across thresholds. Use stored scores for analyst triage. Scores for training rows are in-sample. Use the time holdout for performance claims.
+
+## ADR-006 — Build a bounded point-in-time graph for each investigation
+
+**Date** — 2026-12-05
+
+**Context** — Investigators need connected-account evidence from a dataset with millions of transactions. Evidence must remain traceable and fit within a bounded investigation.
+
+**Decision** — Start with the selected transaction's endpoints and expand through their direct neighbors. Read up to 10 recent transactions per account through the selected step and transaction ID. Keep one directed multigraph edge per observed transaction. Use an undirected view to find shared neighbors, hop distances, and connected groups in the 2-core, where each account has at least two distinct neighbors within that core.
+
+**Alternatives considered** — Build a global graph in memory, query unbounded account histories, or reduce repeated transactions to one relationship before analysis.
+
+**Reasoning** — Indexed local reads bound the size of the NetworkX graph. The selected record provides a reproducible cutoff, and each edge retains its transaction ID and direction so a report can cite the actual transfer. Distinct-neighbor clusters highlight locally linked groups for review.
+
+**Trade-offs** — The neighborhood can omit older activity and more distant accounts. Within a PaySim hour, CSV order provides a deterministic sequence with hour-level time resolution. Shared neighbors and clusters can occur in ordinary activity.
+
+**Consequences** — Report which account histories hit the limit and include transaction records for graph findings. Keep simulator fraud labels out of the evidence payload. Treat each cluster as an observed pattern for analyst review.

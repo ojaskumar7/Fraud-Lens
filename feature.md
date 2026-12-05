@@ -11,24 +11,25 @@
 | Risk scoring | Completed | Persisted 6,362,620 model and review scores. Verified stored predictions and rule evidence. |
 | FastAPI backend | Not Started | Expose suspicious transactions and the investigation workflow. |
 | SQLite integration | Completed | Verified transaction and account queries, score retrieval, and atomic score replacement. |
-| Transaction graph | Not Started | Use NetworkX to discover connected accounts and supported relationship patterns. |
+| Transaction graph | Completed | Verified two-hop neighborhoods, shared neighbors, review clusters, and transaction references. |
 | Investigation Agent | Not Started | Retrieve transaction, history, and risk evidence. |
 | Graph Analysis Agent | Not Started | Return structured findings about connected accounts and clusters. |
 | Reporting Agent | Not Started | Generate and validate an evidence-backed report through an LLM. |
 | LangGraph orchestration | Not Started | Run the three agents in order with bounded execution. |
 | Investigation report | Not Started | Include evidence references, uncertainty, and recommended actions. |
 | Streamlit dashboard | Not Started | Select a transaction, run its investigation, and view the report. |
-| Automated tests | In Progress | All 43 tests pass, including training, score persistence, and rollback. |
+| Automated tests | In Progress | All 48 tests pass, including evidence retrieval and graph analysis. |
 
 ## Current Development Phase
 
-Task 3 is complete. Task 4 is the next implementation milestone.
+Task 4 is complete. Task 5 is the next implementation milestone.
 
 ## Completed Features
 
 - PaySim import and SQLite transaction queries. The full import produced `data/paysim.sqlite3`. SQLite integrity checks and source count comparisons passed.
 - Preprocessing and outbound fraud rules. A read-only run verified 6,362,620 feature vectors and matched independent SQL counts of 130,507 large outbound and 16 zero-value outbound transactions.
 - XGBoost training and scoring. The model, evaluation, and scores are stored in `data/paysim.sqlite3`. Reloaded predictions and metrics computed independently from the saved scores matched the run output.
+- Investigation evidence and transaction graph. `collect_investigation_evidence` retrieves the selected transaction, bounded account histories, and current score and rule evidence. `analyze_transaction_graph` extends that evidence to two hops. Live PaySim checks matched relationship records to SQLite and verified truncation for an account with 113 incoming transactions.
 
 Run from the repository root with Python 3.12 or newer. Import only if a fresh database is needed. Training replaces the previous score snapshot in the specified database.
 
@@ -48,7 +49,7 @@ The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 
 ## In Progress
 
-- Automated tests. The data layer, preprocessing, rules, training, and scoring are covered.
+- Automated tests. Data, detection, evidence retrieval, and graph analysis are covered.
 
 ## Blockers
 
@@ -58,6 +59,7 @@ The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 
 - The PaySim data and synthetic fixture represent simulated transactions.
 - Review scores are uncalibrated. On this holdout, all rule hits already crossed the model threshold, so the combined score yielded the same metrics.
+- Investigation histories include up to 10 transactions per queried account, through the selected transaction. Graph findings describe the two-hop neighborhood sampled under that limit.
 - The import is a single snapshot. Loading a changed CSV requires a new database path.
 - Recommendations are for analyst review. Payment blocking and autonomous financial decisions are outside scope.
 

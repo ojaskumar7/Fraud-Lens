@@ -33,6 +33,25 @@ def get_account_history(database_path: Path, account_id: str) -> list[sqlite3.Ro
         ).fetchall()
 
 
+def get_recent_account_history(
+    database_path: Path, account_id: str, *, through: tuple[int, int], limit: int
+) -> list[sqlite3.Row]:
+    """Return at most limit incident transactions, newest first, through (step, id)."""
+    if limit < 1:
+        raise ValueError("History limit must be positive")
+    with closing(_connect_read_only(database_path)) as connection:
+        return connection.execute(
+            """
+            SELECT id, step, transaction_type, amount_cents, origin_account, destination_account
+            FROM transactions
+            WHERE (origin_account = ? OR destination_account = ?) AND (step, id) <= (?, ?)
+            ORDER BY step DESC, id DESC
+            LIMIT ?
+            """,
+            (account_id, account_id, *through, limit),
+        ).fetchall()
+
+
 @contextmanager
 def detection_transaction(database_path: Path) -> Iterator[sqlite3.Connection]:
     """Hold one transaction across training reads and score replacement."""
