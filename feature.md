@@ -4,13 +4,13 @@
 
 | Feature | Status | Notes |
 |---|---|---|
-| PaySim ingestion | Not Started | Import the CSV into SQLite. |
+| PaySim ingestion | Completed | Streamed all 6,362,620 rows from `data/paysim.csv`. Tests cover invalid input and rollback. |
 | Data preprocessing | Not Started | Build reproducible, leakage-aware model inputs. |
 | Fraud detection rules | Not Started | Return named signals and supporting evidence. |
 | XGBoost model | Not Started | Train and evaluate on a held-out split. |
 | Risk scoring | Not Started | Combine model and rule outputs with a documented score interpretation. |
 | FastAPI backend | Not Started | Expose suspicious transactions and the investigation workflow. |
-| SQLite integration | Not Started | Persist and retrieve transactions, account history, and scores. |
+| SQLite integration | Completed | Verified row and label counts, transaction lookup, and indexed account history. Score persistence belongs to Task 3. |
 | Transaction graph | Not Started | Use NetworkX to discover connected accounts and supported relationship patterns. |
 | Investigation Agent | Not Started | Retrieve transaction, history, and risk evidence. |
 | Graph Analysis Agent | Not Started | Return structured findings about connected accounts and clusters. |
@@ -18,29 +18,35 @@
 | LangGraph orchestration | Not Started | Run the three agents in order with bounded execution. |
 | Investigation report | Not Started | Include evidence references, uncertainty, and recommended actions. |
 | Streamlit dashboard | Not Started | Select a transaction, run its investigation, and view the report. |
-| Automated tests | Not Started | Add Pytest coverage incrementally alongside each milestone. |
+| Automated tests | In Progress | All 20 ingestion and lookup tests pass. Add coverage as later features land. |
 
 ## Current Development Phase
 
-Repository discovery and MVP planning. Implementation awaits approval.
+Task 1 is complete. Task 2 is the next implementation milestone.
 
 ## Completed Features
 
-None. The repository was initialized with this tracker and the architecture decision log.
+- PaySim import and SQLite transaction queries. The full import produced `data/paysim.sqlite3`. SQLite integrity checks and source count comparisons passed.
+
+Run from the repository root with Python 3.12 or newer. Choose a new database path when running a separate import.
+
+```sh
+python3 -m fraudlens.data.paysim data/paysim.csv data/paysim.sqlite3
+uv run pytest -q
+```
 
 ## In Progress
 
-None.
+- Automated tests. The data layer is covered, and the remaining features will add their own tests.
 
 ## Blockers
 
-- Implementation approval is pending.
-- A full PaySim CSV or acquisition source is needed to verify ingestion and model evaluation on real PaySim data. A small synthetic fixture supports initial development.
 - Provider choice and a locally configured API credential are needed for live report verification. Automated workflow tests can use a stub.
 
 ## Known Limitations
 
 - The PaySim data and synthetic fixture represent simulated transactions.
+- The import is a single snapshot. Loading a changed CSV requires a new database path.
 - Recommendations are for analyst review. Payment blocking and autonomous financial decisions are outside scope.
 
 ## Next Tasks

@@ -31,3 +31,19 @@
 **Trade-offs** — A fixed sequence limits adaptive exploration. Live report generation depends on provider availability and requires validation of model output.
 
 **Consequences** — Give retrieved evidence stable IDs, validate model response structure and references, and surface failed tool calls or invalid output explicitly. Test with a stub provider and verify live generation separately. Investigation reports support human review.
+
+## ADR-003 — Store PaySim as an atomic transaction snapshot
+
+**Date** — 2026-12-05
+
+**Context** — PaySim provides transaction rows without unique IDs. FraudLens needs stable local references, exact monetary values, and fast account lookups.
+
+**Decision** — Stream PaySim records into SQLite in one transaction. Use the input record order for local transaction IDs, store amounts and balances as integer cents, and index both account columns. Refuse a second import into an existing transaction table.
+
+**Alternatives considered** — Load the entire CSV into memory before writing, or commit batches and resume partial imports. SQLite floating-point values were also considered for money.
+
+**Reasoning** — Streaming bounds memory usage. A single commit keeps the dataset consistent if validation or storage fails. Integer cents preserve exact PaySim values, including those written in scientific notation.
+
+**Trade-offs** — An import holds the SQLite write lock until its indexes are built and the transaction commits. A failed import must restart from the beginning.
+
+**Consequences** — Transaction IDs are reproducible when importing the same records in the same order into a fresh database. Import a changed dataset into a different database so existing transaction references remain valid.
