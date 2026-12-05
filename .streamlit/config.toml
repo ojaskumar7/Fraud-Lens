@@ -1,0 +1,16 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#0B6855"
+backgroundColor = "#FAF6ED"
+secondaryBackgroundColor = "#EFE8D9"
+textColor = "#1E2924"
+borderColor = "#DBCDBA"
+showWidgetBorder = true
+font = "sans-serif"
+headingFont = "serif"

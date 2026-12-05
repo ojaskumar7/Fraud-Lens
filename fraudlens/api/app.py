@@ -8,7 +8,6 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi import Path as PathParameter
-from pydantic import BaseModel, Field
 
 from fraudlens.agents.reporting import InvestigationReport, ReportGenerationError
 from fraudlens.agents.workflow import (
@@ -16,23 +15,13 @@ from fraudlens.agents.workflow import (
     TransactionNotFoundError,
     run_investigation,
 )
+from fraudlens.api.schemas import SuspiciousTransaction, SuspiciousTransactionPage
 from fraudlens.data.paysim import SQLITE_MAX_INTEGER
 from fraudlens.data.repository import list_scored_transactions
 from fraudlens.detection import REVIEW_THRESHOLD
-from fraudlens.investigation.evidence import TransactionEvidence
 
 
 _logger = logging.getLogger(__name__)
-
-
-class SuspiciousTransaction(TransactionEvidence):
-    model_score: float = Field(ge=0, le=1)
-    risk_score: float = Field(ge=0, le=100)
-
-
-class SuspiciousTransactionPage(BaseModel):
-    transactions: list[SuspiciousTransaction]
-    next_after_id: int | None
 
 
 def create_app(database_path: Path | None = None) -> FastAPI:

@@ -127,3 +127,19 @@
 **Trade-offs** — Pages reflect the current scored snapshot, so retraining can change positions between requests. The local API returns reports synchronously, which suits the bounded stub workflow. On the current schema, SQLite scans the scores and joins only the requested page to transaction details.
 
 **Consequences** — Keep the review threshold shared with detection, restart pagination after retraining, and return stable errors for invalid cursors, unknown transactions, and workflow failures. Run the MVP API on loopback and configure the SQLite path through `FRAUDLENS_DATABASE_PATH`.
+
+## ADR-009 — Keep dashboard state per session and use the API contract
+
+**Date** — 2026-12-05
+
+**Context** — The dashboard needs to retain a selected candidate and report across Streamlit reruns and handle an unavailable API.
+
+**Decision** — Keep the current queue page, cursors, and report in the browser session's Streamlit state. Use FastAPI's typed response contracts to validate HTTP results. Fetch another page only on navigation or refresh, and generate a report only on an explicit investigation action.
+
+**Alternatives considered** — Query SQLite from Streamlit, use a shared process cache, or refetch the queue on every rerun.
+
+**Reasoning** — The HTTP boundary keeps the same ranking and report validation for all clients. Per-session state avoids cross-session report reuse and repeated API calls while a user reads or selects a candidate.
+
+**Trade-offs** — A loaded page stays fixed until navigation or refresh. The dashboard depends on the configured API being reachable.
+
+**Consequences** — Successful paging or refresh clears selection and report state. Failed page loads preserve the previous queue and surface an error. Display reports only for their transaction, and clear a previous report when rerunning its investigation.

@@ -17,12 +17,12 @@
 | Reporting Agent | In Progress | Offline stub and validation verified. Live provider integration and verification are deferred. |
 | LangGraph orchestration | Completed | Verified the fixed three-node sequence and failure propagation. |
 | Investigation report | Completed | Offline reports include cited source records, uncertainty, and evidence-linked analyst actions. |
-| Streamlit dashboard | Not Started | Select a transaction, run its investigation, and view the report. |
-| Automated tests | In Progress | All 77 tests pass, including API pagination and failure handling. |
+| Streamlit dashboard | Completed | Verified queue pagination, transaction selection, and cited stub reports on desktop and narrow browser viewports. |
+| Automated tests | In Progress | All 82 tests pass. Live provider verification remains pending. |
 
 ## Current Development Phase
 
-Task 6 is complete. Task 7 can connect the Streamlit dashboard to the local API.
+Task 7 is complete. The full local selection-to-report workflow is verified with the offline stub. The remaining MVP milestone is live report generation.
 
 ## Completed Features
 
@@ -32,6 +32,7 @@ Task 6 is complete. Task 7 can connect the Streamlit dashboard to the local API.
 - Investigation evidence and transaction graph. `collect_investigation_evidence` retrieves the selected transaction, bounded account histories, and current score and rule evidence. `analyze_transaction_graph` extends that evidence to two hops. Live PaySim checks matched relationship records to SQLite and verified truncation for an account with 113 incoming transactions.
 - Offline investigation workflow. Verified source citations in stub reports for two scored PaySim transactions and exercised invalid provider output and failed tool calls in automated tests.
 - FastAPI backend. Uvicorn returned two ranked pages from the full PaySim database and generated a cited stub report for the first result.
+- Streamlit dashboard. Browser checks against the full scored database exercised the review queue, pagination, investigation, and evidence table on desktop and a 410-pixel viewport.
 
 Run from the repository root with Python 3.12 or newer. Import only if a fresh database is needed. Training replaces the previous score snapshot in the specified database.
 
@@ -58,6 +59,12 @@ Open the interactive API docs at `http://127.0.0.1:8000/docs`.
 - `GET /transactions/suspicious` lists transactions with a review score of at least 50. It returns 25 by default and accepts `limit` from 1 to 100. Pass a non-null `next_after_id` as `after_id` to continue paging.
 - `POST /investigations/{transaction_id}` returns the cited stub report for an existing transaction.
 
+Start the dashboard in a second terminal. [Local demo setup](README.md)
+
+```sh
+uv run python -m streamlit run dashboard/app.py --server.address 127.0.0.1 --server.port 8501
+```
+
 The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 
 | PaySim holdout | Precision | Recall | Average precision |
@@ -69,7 +76,7 @@ The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 ## In Progress
 
 - Reporting Agent. The live Gemini or OpenAI adapter remains deferred while development uses the stub.
-- Automated tests. The API and the investigation layers it calls are covered.
+- Automated tests. The local dashboard-to-report path is covered.
 
 ## Blockers
 

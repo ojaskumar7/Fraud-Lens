@@ -1,9 +1,9 @@
 """Turn grounded finding selections into structured investigation reports."""
 
 from collections.abc import Callable, Mapping
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from fraudlens.investigation.evidence import InvestigationEvidence, TransactionEvidence
 from fraudlens.investigation.graph import GraphFindings
@@ -53,6 +53,16 @@ class InvestigationReport(BaseModel):
     transactions: tuple[TransactionEvidence, ...]
     uncertainty: tuple[str, ...]
     recommended_actions: tuple[RecommendedAction, ...]
+
+    @model_validator(mode="after")
+    def _validate_references(self) -> Self:
+        transaction_ids = {transaction.id for transaction in self.transactions}
+        if any(not transaction_ids.issuperset(finding.transaction_ids) for finding in self.findings):
+            raise ValueError("A finding cites a transaction absent from the report")
+        evidence_ids = {finding.evidence_id for finding in self.findings}
+        if any(not evidence_ids.issuperset(action.evidence_ids) for action in self.recommended_actions):
+            raise ValueError("A recommended action cites a finding absent from the report")
+        return self
 
 
 def stub_report_provider(context: ReportContext) -> Mapping[str, object]:
