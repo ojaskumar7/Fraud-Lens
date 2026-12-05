@@ -47,3 +47,19 @@
 **Trade-offs** — An import holds the SQLite write lock until its indexes are built and the transaction commits. A failed import must restart from the beginning.
 
 **Consequences** — Transaction IDs are reproducible when importing the same records in the same order into a fresh database. Import a changed dataset into a different database so existing transaction references remain valid.
+
+## ADR-004 — Use transaction-time inputs for PaySim detection
+
+**Date** — 2026-12-05
+
+**Context** — FraudLens needs a reproducible feature schema for training and scoring, plus rules whose findings an analyst can trace back to a transaction.
+
+**Decision** — Encode amount in cents and transaction type as five binary indicators in a fixed order. Keep the fraud label separate for supervised training. Use amount and type for two outbound heuristics. A cash-out or transfer matches when its amount is zero or at least 1,000,000 PaySim units. Return each hit as a Pydantic finding with a transaction ID and the values used by the rule.
+
+**Alternatives considered** — Derive model features from PaySim balances, fit a categorical encoder on the training set, or use the dataset's built-in fraud flag as a detector.
+
+**Reasoning** — PaySim cancels transactions detected as fraudulent, and its documentation advises against using the four balance fields for detection. The type vocabulary is fixed, so training and scoring can share an encoder that requires no fitting. Amount and type support the initial rules independently of the labels. [PaySim dataset notes](https://www.kaggle.com/ealaxi/paysim1/metadata)
+
+**Trade-offs** — The model gives up simulated timing, identity, and balance signals. The outbound cutoff is a fixed heuristic whose usefulness requires evaluation.
+
+**Consequences** — Keep balances, the existing fraud flag, IDs, and simulation step out of the model vector. Use step as metadata for a chronological evaluation split. Treat rule hits as review evidence and measure their performance separately from model predictions.

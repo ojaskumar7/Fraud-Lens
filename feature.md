@@ -5,8 +5,8 @@
 | Feature | Status | Notes |
 |---|---|---|
 | PaySim ingestion | Completed | Streamed all 6,362,620 rows from `data/paysim.csv`. Tests cover invalid input and rollback. |
-| Data preprocessing | Not Started | Build reproducible, leakage-aware model inputs. |
-| Fraud detection rules | Not Started | Return named signals and supporting evidence. |
+| Data preprocessing | Completed | Fixed six-column amount/type schema. Verified all 6,362,620 PaySim rows and tested leakage exclusions. |
+| Fraud detection rules | Completed | Pydantic findings for large and zero-value outbound transactions. Verified rule boundaries and both rules on PaySim. |
 | XGBoost model | Not Started | Train and evaluate on a held-out split. |
 | Risk scoring | Not Started | Combine model and rule outputs with a documented score interpretation. |
 | FastAPI backend | Not Started | Expose suspicious transactions and the investigation workflow. |
@@ -18,15 +18,16 @@
 | LangGraph orchestration | Not Started | Run the three agents in order with bounded execution. |
 | Investigation report | Not Started | Include evidence references, uncertainty, and recommended actions. |
 | Streamlit dashboard | Not Started | Select a transaction, run its investigation, and view the report. |
-| Automated tests | In Progress | All 20 ingestion and lookup tests pass. Add coverage as later features land. |
+| Automated tests | In Progress | All 38 ingestion, lookup, preprocessing, and rule tests pass. Add coverage as later features land. |
 
 ## Current Development Phase
 
-Task 1 is complete. Task 2 is the next implementation milestone.
+Task 2 is complete. Task 3 is the next implementation milestone.
 
 ## Completed Features
 
 - PaySim import and SQLite transaction queries. The full import produced `data/paysim.sqlite3`. SQLite integrity checks and source count comparisons passed.
+- Preprocessing and outbound fraud rules. A read-only run verified 6,362,620 feature vectors and matched independent SQL counts of 130,507 large outbound and 16 zero-value outbound transactions.
 
 Run from the repository root with Python 3.12 or newer. Choose a new database path when running a separate import.
 
@@ -37,7 +38,7 @@ uv run pytest -q
 
 ## In Progress
 
-- Automated tests. The data layer is covered, and the remaining features will add their own tests.
+- Automated tests. The data layer, preprocessing, and rules are covered.
 
 ## Blockers
 
@@ -46,6 +47,7 @@ uv run pytest -q
 ## Known Limitations
 
 - The PaySim data and synthetic fixture represent simulated transactions.
+- Rule hits identify transactions for review. The fixed cutoff has yet to be evaluated for detection performance.
 - The import is a single snapshot. Loading a changed CSV requires a new database path.
 - Recommendations are for analyst review. Payment blocking and autonomous financial decisions are outside scope.
 
