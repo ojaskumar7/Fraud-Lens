@@ -18,11 +18,11 @@ from fraudlens.data.repository import (
     replace_detection_results,
     transaction_step_counts,
 )
+from fraudlens.detection import REVIEW_THRESHOLD
 from fraudlens.detection.preprocessing import FEATURE_NAMES, transaction_features
 from fraudlens.detection.rules import evaluate_rules
 
 
-REVIEW_THRESHOLD = 50.0
 _MODEL_THRESHOLD = REVIEW_THRESHOLD / 100
 _THREADS = 4
 

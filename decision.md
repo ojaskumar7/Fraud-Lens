@@ -111,3 +111,19 @@
 **Trade-offs** — The provider can prioritize available facts and cannot add new factual observations. New finding types require deterministic evidence handling.
 
 **Consequences** — Unknown, repeated, and malformed finding selections fail explicitly. The workflow disables external tracing for transaction data. An approved live adapter will use the same selection contract and requires a separately configured credential.
+
+## ADR-008 — Expose ranked review and on-demand investigation over HTTP
+
+**Date** — 2026-12-05
+
+**Context** — The dashboard needs to browse scored review candidates and request an investigation using a stable local HTTP contract.
+
+**Decision** — Expose a FastAPI list of transactions at the existing review threshold and a POST endpoint for a selected transaction's report. Order candidates by descending risk score and transaction ID, and use the last returned ID to continue paging. Resolve the cursor and its page inside one SQLite read transaction. Keep the existing stub workflow behind the report endpoint.
+
+**Alternatives considered** — Return every flagged transaction, use row offsets for pagination, or have Streamlit query SQLite and invoke the agents directly.
+
+**Reasoning** — A bounded page keeps responses small. The score and ID together make ties deterministic and let clients resume without scanning an increasing offset. FastAPI validates requests and gives the dashboard a documented boundary around SQLite and the agents.
+
+**Trade-offs** — Pages reflect the current scored snapshot, so retraining can change positions between requests. The local API returns reports synchronously, which suits the bounded stub workflow. On the current schema, SQLite scans the scores and joins only the requested page to transaction details.
+
+**Consequences** — Keep the review threshold shared with detection, restart pagination after retraining, and return stable errors for invalid cursors, unknown transactions, and workflow failures. Run the MVP API on loopback and configure the SQLite path through `FRAUDLENS_DATABASE_PATH`.

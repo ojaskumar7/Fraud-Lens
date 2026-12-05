@@ -9,7 +9,7 @@
 | Fraud detection rules | Completed | Pydantic findings for large and zero-value outbound transactions. Verified rule boundaries and both rules on PaySim. |
 | XGBoost model | Completed | Trained on 5,069,097 earlier rows and evaluated on 1,293,523 later rows from step 355 onward. |
 | Risk scoring | Completed | Persisted 6,362,620 model and review scores. Verified stored predictions and rule evidence. |
-| FastAPI backend | Not Started | Expose suspicious transactions and the investigation workflow. |
+| FastAPI backend | Completed | Verified ranked score pagination, stub investigations, and HTTP errors through FastAPI. |
 | SQLite integration | Completed | Verified transaction and account queries, score retrieval, and atomic score replacement. |
 | Transaction graph | Completed | Verified two-hop neighborhoods, shared neighbors, review clusters, and transaction references. |
 | Investigation Agent | Completed | Verified transaction, history, and risk retrieval through the workflow. |
@@ -18,11 +18,11 @@
 | LangGraph orchestration | Completed | Verified the fixed three-node sequence and failure propagation. |
 | Investigation report | Completed | Offline reports include cited source records, uncertainty, and evidence-linked analyst actions. |
 | Streamlit dashboard | Not Started | Select a transaction, run its investigation, and view the report. |
-| Automated tests | In Progress | All 64 tests pass, including offline workflow and report validation. |
+| Automated tests | In Progress | All 77 tests pass, including API pagination and failure handling. |
 
 ## Current Development Phase
 
-Task 5's offline workflow is complete. Task 6 can expose the workflow through FastAPI using the stub.
+Task 6 is complete. Task 7 can connect the Streamlit dashboard to the local API.
 
 ## Completed Features
 
@@ -31,6 +31,7 @@ Task 5's offline workflow is complete. Task 6 can expose the workflow through Fa
 - XGBoost training and scoring. The model, evaluation, and scores are stored in `data/paysim.sqlite3`. Reloaded predictions and metrics computed independently from the saved scores matched the run output.
 - Investigation evidence and transaction graph. `collect_investigation_evidence` retrieves the selected transaction, bounded account histories, and current score and rule evidence. `analyze_transaction_graph` extends that evidence to two hops. Live PaySim checks matched relationship records to SQLite and verified truncation for an account with 113 incoming transactions.
 - Offline investigation workflow. Verified source citations in stub reports for two scored PaySim transactions and exercised invalid provider output and failed tool calls in automated tests.
+- FastAPI backend. Uvicorn returned two ranked pages from the full PaySim database and generated a cited stub report for the first result.
 
 Run from the repository root with Python 3.12 or newer. Import only if a fresh database is needed. Training replaces the previous score snapshot in the specified database.
 
@@ -46,6 +47,17 @@ Generate a stub report from the scored PaySim snapshot without an API key.
 uv run python -m fraudlens.agents.workflow data/paysim.sqlite3 6362618
 ```
 
+Start the local API with the default scored database at `data/paysim.sqlite3`. Set `FRAUDLENS_DATABASE_PATH` before starting the server to use a different snapshot.
+
+```sh
+uv run uvicorn fraudlens.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Open the interactive API docs at `http://127.0.0.1:8000/docs`.
+
+- `GET /transactions/suspicious` lists transactions with a review score of at least 50. It returns 25 by default and accepts `limit` from 1 to 100. Pass a non-null `next_after_id` as `after_id` to continue paging.
+- `POST /investigations/{transaction_id}` returns the cited stub report for an existing transaction.
+
 The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 
 | PaySim holdout | Precision | Recall | Average precision |
@@ -57,7 +69,7 @@ The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 ## In Progress
 
 - Reporting Agent. The live Gemini or OpenAI adapter remains deferred while development uses the stub.
-- Automated tests. Data, detection, graph analysis, and the offline investigation workflow are covered.
+- Automated tests. The API and the investigation layers it calls are covered.
 
 ## Blockers
 

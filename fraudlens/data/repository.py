@@ -140,3 +140,45 @@ def get_risk_score(database_path: Path, transaction_id: int) -> sqlite3.Row | No
         return connection.execute(
             "SELECT * FROM risk_scores WHERE transaction_id = ?", (transaction_id,)
         ).fetchone()
+
+
+def list_scored_transactions(
+    database_path: Path, *, min_score: float, limit: int, after_id: int | None = None
+) -> list[sqlite3.Row]:
+    """Return one ranked page from the current score snapshot."""
+    if limit < 1:
+        raise ValueError("Score page limit must be positive")
+    with closing(_connect_read_only(database_path)) as connection, connection:
+        connection.execute("BEGIN")
+        if not _has_detection_tables(connection):
+            if after_id is not None:
+                raise ValueError("The page cursor is not a suspicious transaction")
+            return []
+
+        after_score = None
+        if after_id is not None:
+            cursor = connection.execute(
+                "SELECT risk_score FROM risk_scores WHERE transaction_id = ? AND risk_score >= ?",
+                (after_id, min_score),
+            ).fetchone()
+            if cursor is None:
+                raise ValueError("The page cursor is not a suspicious transaction")
+            after_score = cursor["risk_score"]
+
+        return connection.execute(
+            """
+            WITH page AS (
+                SELECT transaction_id, model_score, risk_score
+                FROM risk_scores
+                WHERE risk_score >= :min_score
+                    AND (:after_id IS NULL OR (risk_score, transaction_id) < (:after_score, :after_id))
+                ORDER BY risk_score DESC, transaction_id DESC
+                LIMIT :limit
+            )
+            SELECT t.id, t.step, t.transaction_type, t.amount_cents,
+                t.origin_account, t.destination_account, page.model_score, page.risk_score
+            FROM page JOIN transactions AS t ON t.id = page.transaction_id
+            ORDER BY page.risk_score DESC, page.transaction_id DESC
+            """,
+            {"min_score": min_score, "after_id": after_id, "after_score": after_score, "limit": limit},
+        ).fetchall()
