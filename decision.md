@@ -63,3 +63,19 @@
 **Trade-offs** — The model gives up simulated timing, identity, and balance signals. The outbound cutoff is a fixed heuristic whose usefulness requires evaluation.
 
 **Consequences** — Keep balances, the existing fraud flag, IDs, and simulation step out of the model vector. Use step as metadata for a chronological evaluation split. Treat rule hits as review evidence and measure their performance separately from model predictions.
+
+## ADR-005 — Evaluate chronologically and persist a single scored snapshot
+
+**Date** — 2026-12-05
+
+**Context** — The model must generalize to later PaySim transactions. Investigators need to see the model output and the rule evidence behind a stored score.
+
+**Decision** — Use the whole-hour boundary closest to an 80/20 row split. Fit a seeded CPU histogram XGBoost model on earlier hours and weight fraud examples using the class ratio in training only. Evaluate model, rules, and combined scores on later hours. The review score is 100 times the model output, with a floor of 50 when a rule matches. Store the model, evaluation, and every transaction score together in one SQLite transaction.
+
+**Alternatives considered** — Randomize the train/test split, learn how to blend rules and the model, or save model artifacts separately from SQLite.
+
+**Reasoning** — A chronological holdout tests prediction on later transactions and keeps all records from a simulation hour in one partition. A rule floor makes the reason for crossing the review threshold explicit. One database commit keeps scores, evidence, and the corresponding model consistent on a failed run.
+
+**Trade-offs** — The model output is class-weighted and uncalibrated. The fixed floor can raise recall at the cost of precision. SQLite holds a write lock for the training run, and retraining replaces the previous successful snapshot.
+
+**Consequences** — Measure precision and recall at model score 0.5 and review score 50, and report average precision across thresholds. Use stored scores for analyst triage. Scores for training rows are in-sample. Use the time holdout for performance claims.

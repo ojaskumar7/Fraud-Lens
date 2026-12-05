@@ -7,10 +7,10 @@
 | PaySim ingestion | Completed | Streamed all 6,362,620 rows from `data/paysim.csv`. Tests cover invalid input and rollback. |
 | Data preprocessing | Completed | Fixed six-column amount/type schema. Verified all 6,362,620 PaySim rows and tested leakage exclusions. |
 | Fraud detection rules | Completed | Pydantic findings for large and zero-value outbound transactions. Verified rule boundaries and both rules on PaySim. |
-| XGBoost model | Not Started | Train and evaluate on a held-out split. |
-| Risk scoring | Not Started | Combine model and rule outputs with a documented score interpretation. |
+| XGBoost model | Completed | Trained on 5,069,097 earlier rows and evaluated on 1,293,523 later rows from step 355 onward. |
+| Risk scoring | Completed | Persisted 6,362,620 model and review scores. Verified stored predictions and rule evidence. |
 | FastAPI backend | Not Started | Expose suspicious transactions and the investigation workflow. |
-| SQLite integration | Completed | Verified row and label counts, transaction lookup, and indexed account history. Score persistence belongs to Task 3. |
+| SQLite integration | Completed | Verified transaction and account queries, score retrieval, and atomic score replacement. |
 | Transaction graph | Not Started | Use NetworkX to discover connected accounts and supported relationship patterns. |
 | Investigation Agent | Not Started | Retrieve transaction, history, and risk evidence. |
 | Graph Analysis Agent | Not Started | Return structured findings about connected accounts and clusters. |
@@ -18,27 +18,37 @@
 | LangGraph orchestration | Not Started | Run the three agents in order with bounded execution. |
 | Investigation report | Not Started | Include evidence references, uncertainty, and recommended actions. |
 | Streamlit dashboard | Not Started | Select a transaction, run its investigation, and view the report. |
-| Automated tests | In Progress | All 38 ingestion, lookup, preprocessing, and rule tests pass. Add coverage as later features land. |
+| Automated tests | In Progress | All 43 tests pass, including training, score persistence, and rollback. |
 
 ## Current Development Phase
 
-Task 2 is complete. Task 3 is the next implementation milestone.
+Task 3 is complete. Task 4 is the next implementation milestone.
 
 ## Completed Features
 
 - PaySim import and SQLite transaction queries. The full import produced `data/paysim.sqlite3`. SQLite integrity checks and source count comparisons passed.
 - Preprocessing and outbound fraud rules. A read-only run verified 6,362,620 feature vectors and matched independent SQL counts of 130,507 large outbound and 16 zero-value outbound transactions.
+- XGBoost training and scoring. The model, evaluation, and scores are stored in `data/paysim.sqlite3`. Reloaded predictions and metrics computed independently from the saved scores matched the run output.
 
-Run from the repository root with Python 3.12 or newer. Choose a new database path when running a separate import.
+Run from the repository root with Python 3.12 or newer. Import only if a fresh database is needed. Training replaces the previous score snapshot in the specified database.
 
 ```sh
 python3 -m fraudlens.data.paysim data/paysim.csv data/paysim.sqlite3
+uv run python -m fraudlens.detection.training data/paysim.sqlite3
 uv run pytest -q
 ```
 
+The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
+
+| PaySim holdout | Precision | Recall | Average precision |
+|---|---:|---:|---:|
+| XGBoost at 0.5 | 2.04% | 78.98% | 0.2190 |
+| Rules only | 5.17% | 34.43% | 0.0200 |
+| Combined at 50 | 2.04% | 78.98% | 0.2190 |
+
 ## In Progress
 
-- Automated tests. The data layer, preprocessing, and rules are covered.
+- Automated tests. The data layer, preprocessing, rules, training, and scoring are covered.
 
 ## Blockers
 
@@ -47,7 +57,7 @@ uv run pytest -q
 ## Known Limitations
 
 - The PaySim data and synthetic fixture represent simulated transactions.
-- Rule hits identify transactions for review. The fixed cutoff has yet to be evaluated for detection performance.
+- Review scores are uncalibrated. On this holdout, all rule hits already crossed the model threshold, so the combined score yielded the same metrics.
 - The import is a single snapshot. Loading a changed CSV requires a new database path.
 - Recommendations are for analyst review. Payment blocking and autonomous financial decisions are outside scope.
 
