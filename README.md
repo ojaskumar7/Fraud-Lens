@@ -6,7 +6,7 @@ FraudLens is a local investigation tool for simulated PaySim transactions. XGBoo
 
 Use Python 3.12 or newer, `uv`, and Bash 4.3 or newer. Run these commands from the repository root.
 
-1. If `data/paysim.sqlite3` already contains scores, continue to step 2. To prepare a fresh snapshot, put the extracted PaySim CSV at `data/paysim.csv` and run:
+1. If `data/paysim.sqlite3` already contains scores, continue to step 2. To prepare a fresh snapshot, download the [PaySim dataset from Kaggle](https://www.kaggle.com/datasets/moonknightmarvel/paysim), extract the CSV to `data/paysim.csv`, and run the import and scoring commands below.
 
    ```sh
    python3 -m fraudlens.data.paysim data/paysim.csv data/paysim.sqlite3
