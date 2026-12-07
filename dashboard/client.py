@@ -20,10 +20,11 @@ def _request[ResponseModel: BaseModel](
     response_model: type[ResponseModel],
     *,
     params: dict[str, int] | None = None,
+    timeout: float = 10.0,
 ) -> ResponseModel:
     try:
         response = httpx.request(
-            method, f"{base_url}{path}", params=params, timeout=10.0, trust_env=False
+            method, f"{base_url}{path}", params=params, timeout=timeout, trust_env=False
         )
         response.raise_for_status()
         return response_model.model_validate_json(response.content)
@@ -44,7 +45,9 @@ def list_candidates(base_url: str, after_id: int | None) -> SuspiciousTransactio
 
 
 def investigate(base_url: str, transaction_id: int) -> InvestigationReport:
-    report = _request(base_url, "POST", f"/investigations/{transaction_id}", InvestigationReport)
+    report = _request(
+        base_url, "POST", f"/investigations/{transaction_id}", InvestigationReport, timeout=35.0
+    )
     if report.transaction_id != transaction_id:
         raise DashboardApiError("The API returned a report for a different transaction.")
     return report

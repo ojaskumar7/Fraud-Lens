@@ -9,6 +9,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langsmith import tracing_context
 
+from fraudlens.agents.openrouter import configured_report_provider
 from fraudlens.agents.reporting import (
     InvestigationReport,
     ReportGenerationError,
@@ -96,12 +97,14 @@ def run_investigation(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run a FraudLens investigation with a stub report.")
+    parser = argparse.ArgumentParser(description="Run a FraudLens investigation and generate a report.")
     parser.add_argument("database_path", type=Path)
     parser.add_argument("transaction_id", type=int)
     args = parser.parse_args()
     try:
-        report = run_investigation(args.database_path, args.transaction_id)
+        report = run_investigation(
+            args.database_path, args.transaction_id, provider=configured_report_provider()
+        )
     except (TransactionNotFoundError, InvestigationToolError, ReportGenerationError) as error:
         parser.exit(1, f"{parser.prog}: error: {error}\n")
     print(report.model_dump_json(indent=2))

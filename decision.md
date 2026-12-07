@@ -110,7 +110,7 @@
 
 **Trade-offs** — The provider can prioritize available facts and cannot add new factual observations. New finding types require deterministic evidence handling.
 
-**Consequences** — Unknown, repeated, and malformed finding selections fail explicitly. The workflow disables external tracing for transaction data. An approved live adapter will use the same selection contract and requires a separately configured credential.
+**Consequences** — Unknown, repeated, and malformed finding selections fail explicitly. The workflow disables external tracing for transaction data. With `OPENROUTER_API_KEY` set, the API and CLI send candidate findings to OpenRouter and apply the same selection validation.
 
 ## ADR-008 — Expose ranked review and on-demand investigation over HTTP
 
@@ -118,7 +118,7 @@
 
 **Context** — The dashboard needs to browse scored review candidates and request an investigation using a stable local HTTP contract.
 
-**Decision** — Expose a FastAPI list of transactions at the existing review threshold and a POST endpoint for a selected transaction's report. Order candidates by descending risk score and transaction ID, and use the last returned ID to continue paging. Resolve the cursor and its page inside one SQLite read transaction. Keep the existing stub workflow behind the report endpoint.
+**Decision** — Expose a FastAPI list of transactions at the existing review threshold and a POST endpoint for a selected transaction's report. Order candidates by descending risk score and transaction ID, and use the last returned ID to continue paging. Resolve the cursor and its page inside one SQLite read transaction. Select the reporting provider when the API starts.
 
 **Alternatives considered** — Return every flagged transaction, use row offsets for pagination, or have Streamlit query SQLite and invoke the agents directly.
 

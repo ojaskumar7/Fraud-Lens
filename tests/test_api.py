@@ -1,5 +1,7 @@
+import json
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -40,9 +42,10 @@ def scored_database(database: Path) -> Path:
 
 
 @pytest.fixture
-def client(scored_database):
+def client(scored_database, monkeypatch):
     from fraudlens.api.app import create_app
 
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     with TestClient(create_app(scored_database)) as client:
         yield client
 
@@ -109,6 +112,51 @@ def test_investigation_returns_the_existing_grounded_stub_report(client):
     assert report["recommended_actions"]
 
 
+@pytest.mark.parametrize(
+    "model, finding_id, expected_status",
+    [(None, "risk:3", 200), ("deepseek/deepseek-v4.1-flash-1017", "risk:3", 200), (None, "invented", 502)],
+)
+def test_investigation_uses_openrouter_and_validates_its_selection(
+    scored_database, monkeypatch, model, finding_id, expected_status
+):
+    from fraudlens.api.app import create_app
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    if model is None:
+        monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    else:
+        monkeypatch.setenv("OPENROUTER_MODEL", model)
+    calls = []
+
+    def complete(url, *, headers, json, timeout):
+        calls.append(json)
+        assert url == "https://openrouter.ai/api/v1/chat/completions"
+        assert headers["Authorization"] == "Bearer test-key"
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"content": f'{{"finding_ids":["{finding_id}"]}}'}}]},
+        )
+
+    monkeypatch.setattr(httpx, "post", complete)
+    with TestClient(create_app(scored_database)) as client:
+        response = client.post("/investigations/3")
+
+    assert len(calls) == 1
+    request = calls[0]
+    assert request["model"] == (model or "google/gemma-4-31b-it:free")
+    assert request["response_format"] == {"type": "json_object"}
+    candidates = json.loads(request["messages"][1]["content"])["candidates"]
+    assert any(candidate["evidence_id"] == "risk:3" for candidate in candidates)
+    assert response.status_code == expected_status
+    if expected_status == 200:
+        report = response.json()
+        assert report["generated_by"] == "provider"
+        assert [finding["evidence_id"] for finding in report["findings"]] == ["transaction:3", "risk:3"]
+    else:
+        assert response.json() == {"detail": "Investigation report could not be generated"}
+
+
 def test_investigation_maps_unknown_and_invalid_transaction_ids(client):
     assert client.post("/investigations/999").status_code == 404
     assert client.post("/investigations/0").status_code == 422
@@ -134,7 +182,7 @@ def test_investigation_maps_reporting_failure_without_leaking_details(client, mo
     from fraudlens.agents.reporting import ReportGenerationError
     from fraudlens.api import app as api
 
-    def failed_report(database_path, transaction_id):
+    def failed_report(database_path, transaction_id, *, provider):
         raise ReportGenerationError("private provider error")
 
     monkeypatch.setattr(api, "run_investigation", failed_report)

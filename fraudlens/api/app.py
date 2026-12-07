@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query
 from fastapi import Path as PathParameter
 
+from fraudlens.agents.openrouter import configured_report_provider
 from fraudlens.agents.reporting import InvestigationReport, ReportGenerationError
 from fraudlens.agents.workflow import (
     InvestigationToolError,
@@ -29,6 +30,7 @@ def create_app(database_path: Path | None = None) -> FastAPI:
     if database_path is None:
         database_path = Path(os.getenv("FRAUDLENS_DATABASE_PATH", "data/paysim.sqlite3"))
     database = database_path.resolve()
+    report_provider = configured_report_provider()
     application = FastAPI(
         title="FraudLens",
         telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
@@ -59,9 +61,9 @@ def create_app(database_path: Path | None = None) -> FastAPI:
     def investigate(
         transaction_id: Annotated[int, PathParameter(ge=1, le=SQLITE_MAX_INTEGER)],
     ) -> InvestigationReport:
-        """Run the offline investigation workflow for a selected transaction."""
+        """Run the investigation workflow for a selected transaction."""
         try:
-            return run_investigation(database, transaction_id)
+            return run_investigation(database, transaction_id, provider=report_provider)
         except TransactionNotFoundError as error:
             raise HTTPException(404, str(error)) from error
         except InvestigationToolError as error:

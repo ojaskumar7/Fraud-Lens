@@ -14,15 +14,15 @@
 | Transaction graph | Completed | Verified two-hop neighborhoods, shared neighbors, review clusters, and transaction references. |
 | Investigation Agent | Completed | Verified transaction, history, and risk retrieval through the workflow. |
 | Graph Analysis Agent | Completed | Verified connected-account and cluster findings flow into reporting. |
-| Reporting Agent | In Progress | Offline stub and validation verified. Live provider integration and verification are deferred. |
+| Reporting Agent | Completed | DeepSeek generated a validated live report through the FastAPI investigation endpoint. |
 | LangGraph orchestration | Completed | Verified the fixed three-node sequence and failure propagation. |
 | Investigation report | Completed | Offline reports include cited source records, uncertainty, and evidence-linked analyst actions. |
-| Streamlit dashboard | Completed | Verified queue pagination, transaction selection, and cited stub reports on desktop and narrow browser viewports. |
-| Automated tests | In Progress | All 82 tests pass. Live provider verification remains pending. |
+| Streamlit dashboard | Completed | Verified queue pagination, transaction selection, and cited stub reports on desktop and narrow browser viewports. A manual dashboard run also returned a live DeepSeek report. |
+| Automated tests | Completed | All 85 tests pass, including OpenRouter model selection and finding validation. |
 
 ## Current Development Phase
 
-Task 7 is complete. The full local selection-to-report workflow is verified with the offline stub. The remaining MVP milestone is live report generation.
+Task 7 and the final manual check are complete. The local selection-to-report workflow was verified with the offline stub and with DeepSeek through Streamlit.
 
 ## Completed Features
 
@@ -57,7 +57,7 @@ uv run uvicorn fraudlens.api.app:app --host 127.0.0.1 --port 8000
 Open the interactive API docs at `http://127.0.0.1:8000/docs`.
 
 - `GET /transactions/suspicious` lists transactions with a review score of at least 50. It returns 25 by default and accepts `limit` from 1 to 100. Pass a non-null `next_after_id` as `after_id` to continue paging.
-- `POST /investigations/{transaction_id}` returns the cited stub report for an existing transaction.
+- `POST /investigations/{transaction_id}` returns a cited report for an existing transaction, using OpenRouter when configured. [Live report setup](README.md#generate-a-live-report)
 
 Start the dashboard in a second terminal. [Local demo setup](README.md)
 
@@ -73,17 +73,9 @@ The holdout covers steps 355 through 743 and contains 4,258 fraud labels.
 | Rules only | 5.17% | 34.43% | 0.0200 |
 | Combined at 50 | 2.04% | 78.98% | 0.2190 |
 
-## In Progress
-
-- Reporting Agent. The live Gemini or OpenAI adapter remains deferred while development uses the stub.
-- Automated tests. The local dashboard-to-report path is covered.
-
-## Blockers
-
-- Live report verification requires choosing Gemini or OpenAI and configuring a credential locally. The stub does not require a key.
-
 ## Known Limitations
 
+- The free Gemma route returned HTTP 429 on four attempts. The verified dashboard setup selects DeepSeek explicitly. [Live report setup](README.md#generate-a-live-report)
 - The PaySim data and synthetic fixture represent simulated transactions.
 - Review scores are uncalibrated. On this holdout, all rule hits already crossed the model threshold, so the combined score yielded the same metrics.
 - Investigation histories include up to 10 transactions per queried account, through the selected transaction. Graph findings describe the two-hop neighborhood sampled under that limit.

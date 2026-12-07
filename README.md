@@ -4,7 +4,7 @@ FraudLens is a local investigation tool for simulated PaySim transactions. XGBoo
 
 ## Run the local demo
 
-Use Python 3.12 or newer and `uv`. Run these commands from the repository root.
+Use Python 3.12 or newer, `uv`, and Bash 4.3 or newer. Run these commands from the repository root.
 
 1. If `data/paysim.sqlite3` already contains scores, continue to step 2. To prepare a fresh snapshot, put the extracted PaySim CSV at `data/paysim.csv` and run:
 
@@ -15,24 +15,34 @@ Use Python 3.12 or newer and `uv`. Run these commands from the repository root.
 
    For an existing imported database that still needs scores, run only the training command.
 
-2. Start the API in one terminal.
+2. Start FastAPI and Streamlit together.
 
    ```sh
-   uv run uvicorn fraudlens.api.app:app --host 127.0.0.1 --port 8000
+   ./run.sh
    ```
 
-3. Start the dashboard in another terminal. Open [FraudLens](http://127.0.0.1:8501), select a transaction, and click **Run investigation**.
+3. Open [FraudLens](http://127.0.0.1:8501), select a transaction, and click **Run investigation**. Press **Ctrl+C** in the launcher terminal to stop both services.
 
-   ```sh
-   uv run python -m streamlit run dashboard/app.py --server.address 127.0.0.1 --server.port 8501
-   ```
-
-The report identifies the offline stub as its generator. The local demo runs without an LLM API key.
+The report identifies the offline stub as its generator when the API runs without an LLM API key.
 
 | Environment variable | Default |
 |---|---|
 | `FRAUDLENS_DATABASE_PATH` | `data/paysim.sqlite3` |
 | `FRAUDLENS_API_URL` | `http://127.0.0.1:8000` |
+| `OPENROUTER_API_KEY` | Unset. The API and CLI use the offline stub. |
+| `OPENROUTER_MODEL` | `google/gemma-4-31b-it:free` |
+
+## Generate a live report
+
+Set `OPENROUTER_API_KEY` in the Git-ignored `.env` file and run `./run.sh`. The launcher loads the key for FastAPI and selects the paid `deepseek/deepseek-v4.1-flash-1017` model by default.
+
+Each click on **Run investigation** sends candidate findings from the simulated PaySim investigation to the selected OpenRouter model. FraudLens validates the selected finding IDs and assembles the report from local evidence.
+
+To check a live report from the command line, run:
+
+```sh
+OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1017 uv run --env-file .env python -m fraudlens.agents.workflow data/paysim.sqlite3 6362618
+```
 
 ## Verify
 

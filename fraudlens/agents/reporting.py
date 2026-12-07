@@ -9,7 +9,7 @@ from fraudlens.investigation.evidence import InvestigationEvidence, TransactionE
 from fraudlens.investigation.graph import GraphFindings
 
 
-_MAX_SUPPORTING_FINDINGS = 5
+MAX_SUPPORTING_FINDINGS = 5
 
 
 class ReportGenerationError(RuntimeError):
@@ -38,7 +38,7 @@ ReportProvider = Callable[[ReportContext], Mapping[str, object]]
 class _ReportSelection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    finding_ids: list[str] = Field(max_length=_MAX_SUPPORTING_FINDINGS)
+    finding_ids: list[str] = Field(max_length=MAX_SUPPORTING_FINDINGS)
 
 
 class RecommendedAction(BaseModel):
@@ -69,7 +69,7 @@ def stub_report_provider(context: ReportContext) -> Mapping[str, object]:
     """Use the supplied evidence order to select findings without a network call."""
     return {
         "finding_ids": [
-            finding.evidence_id for finding in context.candidates[:_MAX_SUPPORTING_FINDINGS]
+            finding.evidence_id for finding in context.candidates[:MAX_SUPPORTING_FINDINGS]
         ]
     }
 
