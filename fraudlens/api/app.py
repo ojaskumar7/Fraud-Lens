@@ -16,10 +16,9 @@ from fraudlens.agents.workflow import (
     TransactionNotFoundError,
     run_investigation,
 )
-from fraudlens.api.schemas import SuspiciousTransaction, SuspiciousTransactionPage
+from fraudlens.api.schemas import QueueQuery, SuspiciousTransaction, SuspiciousTransactionPage
 from fraudlens.data.paysim import SQLITE_MAX_INTEGER
 from fraudlens.data.repository import list_scored_transactions
-from fraudlens.detection import REVIEW_THRESHOLD
 
 
 _logger = logging.getLogger(__name__)
@@ -38,13 +37,14 @@ def create_app(database_path: Path | None = None) -> FastAPI:
 
     @application.get("/transactions/suspicious")
     def suspicious_transactions(
-        limit: Annotated[int, Query(ge=1, le=100)] = 25,
-        after_id: Annotated[int | None, Query(ge=1, le=SQLITE_MAX_INTEGER)] = None,
+        query: Annotated[QueueQuery, Query()],
     ) -> SuspiciousTransactionPage:
         """List review candidates by descending risk score and transaction ID."""
         try:
             rows = list_scored_transactions(
-                database, min_score=REVIEW_THRESHOLD, limit=limit + 1, after_id=after_id
+                database, min_score=query.min_score, max_score=query.max_score,
+                transaction_types=query.transaction_types, min_amount_cents=query.min_amount_cents,
+                limit=query.limit + 1, after_id=query.after_id,
             )
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
@@ -53,8 +53,8 @@ def create_app(database_path: Path | None = None) -> FastAPI:
             raise HTTPException(503, "Transaction scores are unavailable") from error
 
         return SuspiciousTransactionPage(
-            transactions=[SuspiciousTransaction.model_validate(dict(row)) for row in rows[:limit]],
-            next_after_id=rows[limit - 1]["id"] if len(rows) > limit else None,
+            transactions=[SuspiciousTransaction.model_validate(dict(row)) for row in rows[:query.limit]],
+            next_after_id=rows[query.limit - 1]["id"] if len(rows) > query.limit else None,
         )
 
     @application.post("/investigations/{transaction_id}")

@@ -25,6 +25,8 @@ Use Python 3.12 or newer, `uv`, and Bash 4.3 or newer. Run these commands from t
 
 The report identifies the offline stub as its generator when the API runs without an LLM API key.
 
+Click **Scores below 99** to jump past the highest scores. Open **Queue filters** to combine a custom score range, one or more transaction types, and a minimum amount. **Apply filters** searches the full scored snapshot and starts at page one. **Reset** restores the default score range of 50–100 and clears the other filters.
+
 | Environment variable | Default |
 |---|---|
 | `FRAUDLENS_DATABASE_PATH` | `data/paysim.sqlite3` |
@@ -43,6 +45,15 @@ To check a live report from the command line, run:
 ```sh
 OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash-1017 uv run --env-file .env python -m fraudlens.agents.workflow data/paysim.sqlite3 6362618
 ```
+
+## Run the evaluations
+
+```sh
+uv run python -m fraudlens.detection.evaluation data/paysim.sqlite3
+uv run python -m fraudlens.agents.evaluation data/paysim.sqlite3 docs/evaluation/report-cases.json
+```
+
+The detection command reproduces the chronological holdout metrics, including precision and recall at review budgets, PR-AUC, and sensitivity to score ties. The report command checks evidence coverage and timing. It uses the offline provider by default. [Protocol, reference results, and cases](docs/evaluation/README.md)
 
 ## Verify
 

@@ -56,7 +56,7 @@ uv run uvicorn fraudlens.api.app:app --host 127.0.0.1 --port 8000
 
 Open the interactive API docs at `http://127.0.0.1:8000/docs`.
 
-- `GET /transactions/suspicious` lists transactions with a review score of at least 50. It returns 25 by default and accepts `limit` from 1 to 100. Pass a non-null `next_after_id` as `after_id` to continue paging.
+- `GET /transactions/suspicious` defaults to scores from 50 to 100. It accepts inclusive `min_score` and `max_score`, repeated `transaction_types` values, and `min_amount_cents`. It returns 25 by default and accepts `limit` from 1 to 100. Pass `next_after_id` as `after_id` with the same filters to continue paging.
 - `POST /investigations/{transaction_id}` returns a cited report for an existing transaction, using OpenRouter when configured. [Live report setup](README.md#generate-a-live-report)
 
 Start the dashboard in a second terminal. [Local demo setup](README.md)

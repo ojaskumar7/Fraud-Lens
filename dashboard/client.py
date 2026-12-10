@@ -4,7 +4,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from fraudlens.agents.reporting import InvestigationReport
-from fraudlens.api.schemas import SuspiciousTransactionPage
+from fraudlens.api.schemas import QueueFilters, SuspiciousTransactionPage
 
 
 class DashboardApiError(RuntimeError):
@@ -19,7 +19,7 @@ def _request[ResponseModel: BaseModel](
     path: str,
     response_model: type[ResponseModel],
     *,
-    params: dict[str, int] | None = None,
+    params: dict[str, int | float | tuple[str, ...]] | None = None,
     timeout: float = 10.0,
 ) -> ResponseModel:
     try:
@@ -37,8 +37,11 @@ def _request[ResponseModel: BaseModel](
         raise DashboardApiError("The FraudLens API returned an invalid response.") from error
 
 
-def list_candidates(base_url: str, after_id: int | None) -> SuspiciousTransactionPage:
-    params = {"limit": 10}
+def list_candidates(
+    base_url: str, after_id: int | None, filters: QueueFilters | None = None
+) -> SuspiciousTransactionPage:
+    params = filters.model_dump(exclude_defaults=True) if filters is not None else {}
+    params["limit"] = 10
     if after_id is not None:
         params["after_id"] = after_id
     return _request(base_url, "GET", "/transactions/suspicious", SuspiciousTransactionPage, params=params)

@@ -1,5 +1,6 @@
 """Read transactions and persist detection results in SQLite."""
 
+import json
 import sqlite3
 from collections.abc import Iterable, Iterator
 from contextlib import closing, contextmanager
@@ -132,6 +133,36 @@ def get_detection_run(database_path: Path) -> sqlite3.Row | None:
         ).fetchone()
 
 
+@contextmanager
+def read_scored_holdout(
+    database_path: Path,
+) -> Iterator[tuple[dict, bytes, Iterator[sqlite3.Row]]]:
+    """Read the stored run and its holdout rows from one SQLite snapshot."""
+    with closing(_connect_read_only(database_path)) as connection, connection:
+        connection.execute("BEGIN")
+        if not _has_detection_tables(connection):
+            raise ValueError("The database has no detection run. Train and score it first.")
+        run = connection.execute(
+            "SELECT model_ubj, evaluation_json FROM detection_run WHERE id = 1"
+        ).fetchone()
+        if run is None:
+            raise ValueError("The database has no detection run. Train and score it first.")
+        metadata = json.loads(run["evaluation_json"])
+        boundary = metadata.get("holdout_start_step") if isinstance(metadata, dict) else None
+        if type(boundary) is not int or boundary < 1:
+            raise ValueError("The detection run has no valid holdout boundary.")
+        rows = connection.execute(
+            """
+            SELECT t.id, t.step, t.transaction_type, t.is_fraud,
+                r.model_score, r.risk_score, r.rule_findings_json IS NOT NULL AS rule_hit
+            FROM transactions AS t LEFT JOIN risk_scores AS r ON t.id = r.transaction_id
+            WHERE t.step >= ?
+            """,
+            (boundary,),
+        )
+        yield metadata, run["model_ubj"], rows
+
+
 def get_risk_score(database_path: Path, transaction_id: int) -> sqlite3.Row | None:
     """Return the current score and rule evidence for a transaction, if available."""
     with closing(_connect_read_only(database_path)) as connection:
@@ -143,11 +174,30 @@ def get_risk_score(database_path: Path, transaction_id: int) -> sqlite3.Row | No
 
 
 def list_scored_transactions(
-    database_path: Path, *, min_score: float, limit: int, after_id: int | None = None
+    database_path: Path, *, min_score: float, limit: int, after_id: int | None = None,
+    max_score: float = 100, transaction_types: tuple[str, ...] = (), min_amount_cents: int = 0,
 ) -> list[sqlite3.Row]:
     """Return one ranked page from the current score snapshot."""
     if limit < 1:
         raise ValueError("Score page limit must be positive")
+    if min_score > max_score:
+        raise ValueError("Minimum score must not exceed maximum score")
+
+    source = "risk_scores AS r"
+    if transaction_types or min_amount_cents:
+        source += " JOIN transactions AS t ON t.id = r.transaction_id"
+    conditions = ["r.risk_score BETWEEN :min_score AND :max_score"]
+    params = {"min_score": min_score, "max_score": max_score, "limit": limit}
+    if transaction_types:
+        type_params = {f"type_{index}": kind for index, kind in enumerate(transaction_types)}
+        placeholders = ", ".join(f":{name}" for name in type_params)
+        conditions.append(f"t.transaction_type IN ({placeholders})")
+        params.update(type_params)
+    if min_amount_cents:
+        conditions.append("t.amount_cents >= :min_amount_cents")
+        params["min_amount_cents"] = min_amount_cents
+    eligible = " AND ".join(conditions)
+
     with closing(_connect_read_only(database_path)) as connection, connection:
         connection.execute("BEGIN")
         if not _has_detection_tables(connection):
@@ -155,24 +205,24 @@ def list_scored_transactions(
                 raise ValueError("The page cursor is not a suspicious transaction")
             return []
 
-        after_score = None
         if after_id is not None:
+            params["after_id"] = after_id
             cursor = connection.execute(
-                "SELECT risk_score FROM risk_scores WHERE transaction_id = ? AND risk_score >= ?",
-                (after_id, min_score),
+                f"SELECT r.risk_score FROM {source} WHERE r.transaction_id = :after_id AND {eligible}",
+                params,
             ).fetchone()
             if cursor is None:
                 raise ValueError("The page cursor is not a suspicious transaction")
-            after_score = cursor["risk_score"]
+            params["after_score"] = cursor["risk_score"]
+            eligible += " AND (r.risk_score, r.transaction_id) < (:after_score, :after_id)"
 
         return connection.execute(
-            """
+            f"""
             WITH page AS (
-                SELECT transaction_id, model_score, risk_score
-                FROM risk_scores
-                WHERE risk_score >= :min_score
-                    AND (:after_id IS NULL OR (risk_score, transaction_id) < (:after_score, :after_id))
-                ORDER BY risk_score DESC, transaction_id DESC
+                SELECT r.transaction_id, r.model_score, r.risk_score
+                FROM {source}
+                WHERE {eligible}
+                ORDER BY r.risk_score DESC, r.transaction_id DESC
                 LIMIT :limit
             )
             SELECT t.id, t.step, t.transaction_type, t.amount_cents,
@@ -180,5 +230,5 @@ def list_scored_transactions(
             FROM page JOIN transactions AS t ON t.id = page.transaction_id
             ORDER BY page.risk_score DESC, page.transaction_id DESC
             """,
-            {"min_score": min_score, "after_id": after_id, "after_score": after_score, "limit": limit},
+            params,
         ).fetchall()

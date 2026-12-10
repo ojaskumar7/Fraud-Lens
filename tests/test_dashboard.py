@@ -75,6 +75,31 @@ def test_dashboard_browses_candidates_and_renders_report_for_current_selection(
     assert dashboard.radio(key="candidate").value == 12
 
 
+def test_dashboard_applies_score_filters_to_the_full_queue_and_resets_paging(http_api, monkeypatch):
+    def request(method, url, *, params, **kwargs):
+        return http_api.request(method, urlsplit(url).path, params=params)
+
+    monkeypatch.setattr(httpx, "request", request)
+    dashboard = AppTest.from_file(_DASHBOARD).run()
+    dashboard.button(key="next_page").click().run()
+    assert dashboard.radio(key="candidate").value == 2
+
+    dashboard.number_input(key="queue_max_score").set_value(74.99)
+    dashboard.button(key="apply_queue_filters").click().run()
+    assert not dashboard.exception
+    assert not dashboard.radio
+    assert dashboard.button(key="previous_page").disabled
+    assert "No transactions match" in dashboard.info[0].value
+
+    dashboard.button(key="below_99").click().run()
+    assert dashboard.radio(key="candidate").value == 12
+    assert dashboard.number_input(key="queue_max_score").value == 98.99
+
+    dashboard.button(key="reset_queue_filters").click().run()
+    assert dashboard.radio(key="candidate").value == 12
+    assert dashboard.number_input(key="queue_max_score").value == 100.0
+
+
 def test_dashboard_recovers_from_connection_failure(http_api, monkeypatch):
     def unavailable(method, url, **kwargs):
         raise httpx.ConnectError("private connection details")

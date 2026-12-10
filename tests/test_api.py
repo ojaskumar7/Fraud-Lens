@@ -72,6 +72,28 @@ def test_suspicious_list_pages_through_ties_and_includes_threshold(client):
     assert page.json()["next_after_id"] is None
 
 
+def test_queue_combines_filters_before_paging_and_rejects_an_excluded_cursor(client):
+    params = {"min_score": 49, "max_score": 55, "transaction_types": ["PAYMENT", "TRANSFER"],
+              "min_amount_cents": 3000, "limit": 1}
+    page = client.get("/transactions/suspicious", params=params)
+    assert page.status_code == 200
+    assert [item["id"] for item in page.json()["transactions"]] == [6]
+    assert page.json()["next_after_id"] == 6
+
+    page = client.get("/transactions/suspicious", params={**params, "after_id": 6})
+    assert [item["id"] for item in page.json()["transactions"]] == [4]
+    assert page.json()["next_after_id"] is None
+    assert client.get("/transactions/suspicious", params={**params, "after_id": 1}).status_code == 422
+
+    transfers = client.get("/transactions/suspicious", params={"transaction_types": "TRANSFER"})
+    assert [item["id"] for item in transfers.json()["transactions"]] == [3, 1, 6]
+
+
+def test_queue_rejects_reversed_score_range_and_unknown_type(client):
+    assert client.get("/transactions/suspicious", params={"min_score": 90, "max_score": 80}).status_code == 422
+    assert client.get("/transactions/suspicious", params={"transaction_types": "INVALID"}).status_code == 422
+
+
 def test_listing_before_scoring_returns_an_empty_page(database, monkeypatch):
     from fraudlens.api.app import create_app
 

@@ -1,0 +1,38 @@
+[
+  {
+    "transaction_id": 6362618,
+    "expected_findings": {
+      "rule:large_outbound:6362618": [6362618],
+      "history:C1365125890": [2538742, 3377561]
+    }
+  },
+  {
+    "transaction_id": 6362586,
+    "expected_findings": {
+      "rule:zero_value_outbound:6362586": [6362586],
+      "history:C1400061387": [4902431, 5117692]
+    }
+  },
+  {
+    "transaction_id": 5336708,
+    "expected_findings": {
+      "rule:large_outbound:5336708": [5336708],
+      "risk:5336708": [5336708],
+      "history:C1843335063": [4384350]
+    }
+  },
+  {
+    "transaction_id": 6362514,
+    "expected_findings": {
+      "risk:6362514": [6362514],
+      "graph:connected:6362514": [4791501]
+    }
+  },
+  {
+    "transaction_id": 6362320,
+    "expected_findings": {
+      "transaction:6362320": [6362320],
+      "risk:6362320": [6362320]
+    }
+  }
+]

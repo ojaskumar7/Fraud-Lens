@@ -8,8 +8,8 @@ import streamlit as st
 
 from dashboard.client import DashboardApiError, investigate, list_candidates
 from fraudlens.agents.reporting import InvestigationReport
-from fraudlens.api.schemas import SuspiciousTransaction, SuspiciousTransactionPage
-from fraudlens.detection import REVIEW_THRESHOLD
+from fraudlens.api.schemas import QueueFilters, SuspiciousTransaction, SuspiciousTransactionPage
+from fraudlens.data.paysim import TRANSACTION_TYPES
 
 
 @dataclass
@@ -19,17 +19,22 @@ class _ReviewSession:
     page: SuspiciousTransactionPage | None = None
     report: InvestigationReport | None = None
     queue_error: str | None = None
+    filters: QueueFilters = field(default_factory=QueueFilters)
 
 
-def _load_queue(session: _ReviewSession, cursors: list[int | None]) -> None:
+def _load_queue(
+    session: _ReviewSession, cursors: list[int | None], filters: QueueFilters | None = None
+) -> None:
+    filters = session.filters if filters is None else filters
     try:
-        page = list_candidates(session.api_url, cursors[-1])
+        page = list_candidates(session.api_url, cursors[-1], filters)
     except DashboardApiError as error:
         session.queue_error = (
             "This page is no longer available. Refresh the queue."
             if error.status_code == 422 else str(error)
         )
         return
+    session.filters = filters
     session.cursors = cursors
     session.page = page
     session.report = None
@@ -37,9 +42,54 @@ def _load_queue(session: _ReviewSession, cursors: list[int | None]) -> None:
     st.session_state.pop("candidate", None)
 
 
+def _set_queue_filters(session: _ReviewSession, filters: QueueFilters) -> None:
+    st.session_state.update(
+        queue_min_score=filters.min_score, queue_max_score=filters.max_score,
+        queue_transaction_types=list(filters.transaction_types),
+        queue_min_amount=filters.min_amount_cents / 100,
+    )
+    _load_queue(session, [None], filters)
+
+
+def _apply_queue_filters(session: _ReviewSession) -> None:
+    filters = QueueFilters(
+        min_score=st.session_state.queue_min_score,
+        max_score=st.session_state.queue_max_score,
+        transaction_types=st.session_state.queue_transaction_types,
+        min_amount_cents=round(st.session_state.queue_min_amount * 100),
+    )
+    if filters.min_score > filters.max_score:
+        session.queue_error = "Minimum score must be at or below maximum score."
+        return
+    _load_queue(session, [None], filters)
+
+
+def _render_queue_filters(session: _ReviewSession) -> None:
+    filters = session.filters
+    st.button("Scores below 99", key="below_99", on_click=_set_queue_filters,
+              args=(session, QueueFilters(max_score=98.99)), width="stretch")
+    with st.expander("Queue filters", expanded=True), st.form("queue_filters", border=False):
+        low, high = st.columns(2)
+        low.number_input("Minimum score", 0.0, 100.0, float(filters.min_score), step=0.01,
+                         format="%.2f", key="queue_min_score")
+        high.number_input("Maximum score", 0.0, 100.0, float(filters.max_score), step=0.01,
+                          format="%.2f", key="queue_max_score")
+        st.multiselect("Transaction types", sorted(TRANSACTION_TYPES),
+                       default=list(filters.transaction_types), key="queue_transaction_types",
+                       format_func=lambda kind: kind.replace("_", " ").title(), placeholder="All types")
+        st.number_input("Minimum amount (PaySim units)", 0.0, float(2**46),
+                        filters.min_amount_cents / 100, step=1.0, format="%.2f", key="queue_min_amount")
+        apply, reset = st.columns(2)
+        apply.form_submit_button("Apply filters", key="apply_queue_filters", type="primary",
+                                 on_click=_apply_queue_filters, args=(session,), width="stretch")
+        reset.form_submit_button("Reset", key="reset_queue_filters", on_click=_set_queue_filters,
+                                 args=(session, QueueFilters()), width="stretch")
+
+
 def _render_queue(session: _ReviewSession) -> SuspiciousTransaction | None:
     st.subheader("Review queue")
-    st.caption(f"Ranked by review score · {REVIEW_THRESHOLD:g} and above")
+    st.caption(f"Ranked by review score · {session.filters.min_score:g}–{session.filters.max_score:g}")
+    _render_queue_filters(session)
 
     if session.page is None and session.queue_error is None:
         with st.spinner("Loading the review queue…"):
@@ -57,7 +107,7 @@ def _render_queue(session: _ReviewSession) -> SuspiciousTransaction | None:
             options=list(candidates),
             format_func=lambda transaction_id: f"#{transaction_id:,}",
             captions=[
-                f"{item.transaction_type.replace('_', ' ').title()} · Score {item.risk_score:.1f}"
+                f"{item.transaction_type.replace('_', ' ').title()} · Score {item.risk_score:.2f}"
                 for item in candidates.values()
             ],
             key="candidate",
@@ -67,7 +117,7 @@ def _render_queue(session: _ReviewSession) -> SuspiciousTransaction | None:
         selected = candidates[transaction_id]
         st.caption(f"Page {len(session.cursors)} · {len(candidates)} on this page")
     elif page is not None:
-        st.info("No scored transactions meet the review cutoff.")
+        st.info("No transactions match these filters.")
 
     next_cursor = page.next_after_id if page is not None else None
     previous, following = st.columns(2)

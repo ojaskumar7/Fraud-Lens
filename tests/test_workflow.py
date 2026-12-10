@@ -38,6 +38,31 @@ def test_stub_runs_all_three_agents_and_returns_cited_report(database):
     assert run_investigation(database, 3) == report
 
 
+def test_report_evaluation_distinguishes_valid_reports_from_complete_evidence(database):
+    from fraudlens.agents.evaluation import ReportCase, evaluate_reports
+
+    case = ReportCase(transaction_id=3, expected_findings={
+        "graph:shared:C": [1, 2], "rule:zero_value_outbound:3": [3],
+    })
+
+    def graph_only(context):
+        return {"finding_ids": ["graph:shared:C"]}
+
+    def invalid(context):
+        return {"finding_ids": ["unavailable"]}
+
+    offline = evaluate_reports(database, [case])
+    partial = evaluate_reports(database, [case], provider=graph_only)
+    failed = evaluate_reports(database, [case], provider=invalid)
+    assert offline["valid_reports"] == 1
+    assert offline["evidence_coverage"] == 1
+    assert partial["valid_reports"] == 1
+    assert partial["evidence_coverage"] == 0.5
+    assert partial["cases"][0]["missing_findings"] == ["rule:zero_value_outbound:3"]
+    assert failed["valid_reports"] == 0
+    assert failed["evidence_coverage"] == 0
+
+
 def test_provider_can_prioritize_validated_evidence_without_authoring_claims(database):
     from langsmith.run_helpers import get_tracing_context
 
