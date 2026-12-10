@@ -54,17 +54,28 @@ def test_dashboard_browses_candidates_and_renders_report_for_current_selection(
     assert [item.value for item in dashboard.subheader] == ["Review queue", "Transaction #12"]
     assert all(method == "GET" for method, _ in calls)
 
+    dashboard.button(key="toggle_review_queue").click().run()
+    assert not dashboard.radio
+    assert [item.value for item in dashboard.subheader] == ["Transaction #12"]
+    dashboard.button(key="toggle_review_queue").click().run()
+    dashboard.radio(key="candidate").set_value(11).run()
+
     dashboard.button(key="run_investigation").click().run()
     assert not dashboard.exception
     assert not dashboard.error
+    assert not dashboard.radio
+    assert dashboard.button(key="toggle_review_queue").label == "Show review queue"
     assert any("offline stub" in item.value.lower() for item in dashboard.caption)
-    assert any("Transaction 12 records TRANSFER" in item.value for item in dashboard.text)
+    assert any("Transaction 11 records TRANSFER" in item.value for item in dashboard.text)
     assert "Cited transactions" in [item.label for item in dashboard.expander]
-    assert list(dashboard.dataframe[0].value["Transaction ID"]) == [12]
-    assert calls.count(("POST", "/investigations/12")) == 1
+    assert list(dashboard.dataframe[0].value["Transaction ID"]) == [11]
+    assert calls.count(("POST", "/investigations/11")) == 1
 
-    dashboard.radio(key="candidate").set_value(11).run()
-    assert all("Transaction 12 records TRANSFER" not in item.value for item in dashboard.text)
+    dashboard.button(key="toggle_review_queue").click().run()
+    assert dashboard.radio(key="candidate").value == 11
+    assert any("Transaction 11 records TRANSFER" in item.value for item in dashboard.text)
+    dashboard.radio(key="candidate").set_value(12).run()
+    assert all("Transaction 11 records TRANSFER" not in item.value for item in dashboard.text)
     assert len(calls) == 2
 
     dashboard.button(key="next_page").click().run()

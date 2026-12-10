@@ -17,8 +17,10 @@ class _ReviewSession:
     api_url: str
     cursors: list[int | None] = field(default_factory=lambda: [None])
     page: SuspiciousTransactionPage | None = None
+    selected: SuspiciousTransaction | None = None
     report: InvestigationReport | None = None
     queue_error: str | None = None
+    queue_hidden: bool = False
     filters: QueueFilters = field(default_factory=QueueFilters)
 
 
@@ -37,6 +39,7 @@ def _load_queue(
     session.filters = filters
     session.cursors = cursors
     session.page = page
+    session.selected = None
     session.report = None
     session.queue_error = None
     st.session_state.pop("candidate", None)
@@ -101,6 +104,8 @@ def _render_queue(session: _ReviewSession) -> SuspiciousTransaction | None:
     page = session.page
     if page is not None and page.transactions:
         candidates = {transaction.id: transaction for transaction in page.transactions}
+        if "candidate" not in st.session_state and session.selected is not None:
+            st.session_state.candidate = session.selected.id
 
         transaction_id = st.radio(
             "Select a transaction",
@@ -212,6 +217,10 @@ def _render_investigation(session: _ReviewSession, selected: SuspiciousTransacti
                     session.report = investigate(session.api_url, selected.id)
                 except DashboardApiError as error:
                     st.error(f"Investigation failed. {error}")
+                else:
+                    if not session.queue_hidden:
+                        session.queue_hidden = True
+                        st.rerun()
 
     if session.report is not None and session.report.transaction_id == selected.id:
         with st.container(border=True, key="report-panel"):
@@ -238,12 +247,21 @@ def main() -> None:
         </header>"""
     )
     with st.container(key="review-workspace"):
-        queue, investigation = st.columns([1, 2.25], gap="medium")
-        with queue, st.container(border=True, key="review-queue"):
-            selected = _render_queue(session)
-        if selected is not None:
+        st.button(
+            "Show review queue" if session.queue_hidden else "Hide review queue",
+            key="toggle_review_queue",
+            on_click=setattr,
+            args=(session, "queue_hidden", not session.queue_hidden),
+        )
+        if session.queue_hidden:
+            investigation = st.container()
+        else:
+            queue, investigation = st.columns([1, 2.25], gap="medium")
+            with queue, st.container(border=True, key="review-queue"):
+                session.selected = _render_queue(session)
+        if session.selected is not None:
             with investigation:
-                _render_investigation(session, selected)
+                _render_investigation(session, session.selected)
 
 
 if __name__ == "__main__":
